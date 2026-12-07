@@ -1,0 +1,30 @@
+{
+  "kind": "synthetic integration checks, NOT measured CIFAR results",
+  "device": "cuda",
+  "torch": "2.5.1+cu121",
+  "experiment_branches_checked": [
+    "teacher",
+    "student_ce",
+    "teacher_control",
+    "oneshot_70",
+    "iterative_90",
+    "structured_50",
+    "kd_T4_a0.5",
+    "hybrid_unstructured",
+    "hybrid_structured",
+    "student_ce_unstructured",
+    "student_ce_structured",
+    "student_ce_control",
+    "student_kd_unstructured",
+    "student_kd_structured",
+    "student_kd_control"
+  ],
+  "benchmarked": [
+    "teacher",
+    "student_ce",
+    "oneshot_70",
+    "structured_50"
+  ],
+  "generated_plot_count": 23,
+  "status": "passed"
+}

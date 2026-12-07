@@ -1,0 +1,11 @@
+{
+  "mode": "full",
+  "output": "runs",
+  "batch_size": 64,
+  "workers": 0,
+  "dense_epochs": 200,
+  "recovery_epochs": 40,
+  "warmup_epochs": 5,
+  "seed": 11,
+  "device": "auto"
+}

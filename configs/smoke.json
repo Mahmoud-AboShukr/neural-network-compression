@@ -1,0 +1,11 @@
+{
+  "mode": "smoke",
+  "output": "smoke_runs",
+  "batch_size": 4,
+  "workers": 0,
+  "dense_epochs": 1,
+  "recovery_epochs": 5,
+  "warmup_epochs": 0,
+  "seed": 11,
+  "device": "cpu"
+}

@@ -1,0 +1,133 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+  "batch_size": 64,
+  "precision": "FP32",
+  "execution": "eager",
+  "data": "synthetic RGB32 uint8 images with real PIL/crop/flip/normalize pipeline; not accuracy experiments",
+  "timing": "8 warmup + 36 measured training steps per workload, 12 validation steps; one checkpoint write",
+  "initial_epochs": 3600,
+  "additional_epochs": 2240,
+  "initial_34_runs_hours": 70.70625582736328,
+  "selected_repeats_additional_hours": 49.57170544361213,
+  "complete_study_hours": 120.27796127097541,
+  "caveats": "Extrapolation; laptop power/thermals, OS contention, image-specific augmentation cost and OneDrive checkpoint sync may change runtime. Structured rates use 50% channels; sparse rates use 90% masks. No actual 200-epoch learning measured.",
+  "results": {
+    "teacher_ce": {
+      "case": "teacher_ce",
+      "train_step_seconds": 0.15953764166139686,
+      "train_step_blocks": [
+        0.15953764166139686,
+        0.15947598333392912,
+        0.15985642499678457
+      ],
+      "validation_step_seconds": 0.0423777916682108,
+      "checkpoint_seconds": 0.21487929997965693,
+      "estimated_epoch_seconds": 115.93094439638662,
+      "peak_allocated_MiB": 830.04296875
+    },
+    "teacher_sparse": {
+      "case": "teacher_sparse",
+      "train_step_seconds": 0.19535835833327533,
+      "train_step_blocks": [
+        0.19287624166463502,
+        0.19535835833327533,
+        0.2019514833324744
+      ],
+      "validation_step_seconds": 0.045972608330581956,
+      "checkpoint_seconds": 0.586117499973625,
+      "estimated_epoch_seconds": 141.89676719970882,
+      "peak_allocated_MiB": 1079.8056640625
+    },
+    "teacher_structured": {
+      "case": "teacher_structured",
+      "train_step_seconds": 0.13116962499528503,
+      "train_step_blocks": [
+        0.12814455833480073,
+        0.13773086666090725,
+        0.13116962499528503
+      ],
+      "validation_step_seconds": 0.04090315834037028,
+      "checkpoint_seconds": 0.1391052999533713,
+      "estimated_epoch_seconds": 95.74864713051163,
+      "peak_allocated_MiB": 562.99609375
+    },
+    "student_ce": {
+      "case": "student_ce",
+      "train_step_seconds": 0.05672391666060624,
+      "train_step_blocks": [
+        0.051015674999992676,
+        0.05672391666060624,
+        0.06114888333831914
+      ],
+      "validation_step_seconds": 0.02202079999066579,
+      "checkpoint_seconds": 0.03889100009109825,
+      "estimated_epoch_seconds": 41.721894278443266,
+      "peak_allocated_MiB": 252.07666015625
+    },
+    "student_sparse": {
+      "case": "student_sparse",
+      "train_step_seconds": 0.05981440833420493,
+      "train_step_blocks": [
+        0.05876424166490324,
+        0.05981440833420493,
+        0.06080310000106692
+      ],
+      "validation_step_seconds": 0.019270091666840017,
+      "checkpoint_seconds": 0.04985409998334944,
+      "estimated_epoch_seconds": 43.69399833393982,
+      "peak_allocated_MiB": 284.9267578125
+    },
+    "student_structured": {
+      "case": "student_structured",
+      "train_step_seconds": 0.04199529999944692,
+      "train_step_blocks": [
+        0.04216936666246814,
+        0.04170180000558806,
+        0.04199529999944692
+      ],
+      "validation_step_seconds": 0.01643194999390592,
+      "checkpoint_seconds": 0.024551099981181324,
+      "estimated_epoch_seconds": 30.893504124105675,
+      "peak_allocated_MiB": 226.4501953125
+    },
+    "student_kd": {
+      "case": "student_kd",
+      "train_step_seconds": 0.08122709167461532,
+      "train_step_blocks": [
+        0.08091043332630458,
+        0.08122709167461532,
+        0.08127656667299259
+      ],
+      "validation_step_seconds": 0.019337949993011232,
+      "checkpoint_seconds": 0.03954570007044822,
+      "estimated_epoch_seconds": 58.76100271346513,
+      "peak_allocated_MiB": 408.7548828125
+    },
+    "teacher_sparse_kd": {
+      "case": "teacher_sparse_kd",
+      "train_step_seconds": 0.22711951665890714,
+      "train_step_blocks": [
+        0.22711951665890714,
+        0.22872157500629933,
+        0.2246424999999969
+      ],
+      "validation_step_seconds": 0.04287100000268159,
+      "checkpoint_seconds": 0.2882022999692708,
+      "estimated_epoch_seconds": 163.63920160304409,
+      "peak_allocated_MiB": 1159.15576171875
+    },
+    "teacher_structured_kd": {
+      "case": "teacher_structured_kd",
+      "train_step_seconds": 0.15872852500372878,
+      "train_step_blocks": [
+        0.157817691671274,
+        0.15890765834289292,
+        0.15872852500372878
+      ],
+      "validation_step_seconds": 0.039821491664042696,
+      "checkpoint_seconds": 0.11109629995189607,
+      "estimated_epoch_seconds": 115.0296498190243,
+      "peak_allocated_MiB": 705.5
+    }
+  }
+}

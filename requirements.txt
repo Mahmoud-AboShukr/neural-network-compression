@@ -1,0 +1,8 @@
+# Install torch/torchvision first using README's CUDA or CPU command.
+numpy==1.26.4
+matplotlib==3.9.4
+pandas==2.2.3
+jupyterlab==4.3.4
+nbformat==5.10.4
+nbclient==0.10.2
+ipykernel==6.29.5
