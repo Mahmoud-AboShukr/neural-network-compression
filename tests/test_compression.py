@@ -13,6 +13,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 import compression_lab as lab
+from src import training
 
 torch.set_num_threads(2)
 
@@ -128,12 +129,12 @@ class CompressionChecks(unittest.TestCase):
             initial = lab.model_payload(lab.CIFARResNet("student"))
             spec = dict(id="resume", family="iterative", arch="student", sparsity=.9)
             complete, _ = lab.fit(lab.restore_model(initial), data, cfg, cfg.root / "complete", spec, 5, .01, iterative_target=.9)
-            original_save = lab.torch_save
+            original_save = training.torch_save
             def interrupt_after_epoch(path, payload):
                 original_save(path, payload)
                 if Path(path).name == "last.pt" and payload["epoch"] == 1:
                     raise InterruptedError("Simulated interruption after committed epoch")
-            with patch.object(lab, "torch_save", side_effect=interrupt_after_epoch):
+            with patch.object(training, "torch_save", side_effect=interrupt_after_epoch):
                 with self.assertRaises(InterruptedError):
                     lab.fit(lab.restore_model(initial), data, cfg, cfg.root / "interrupted", spec, 5, .01, iterative_target=.9)
             resumed, _ = lab.fit(lab.restore_model(initial), data, cfg, cfg.root / "interrupted", spec, 5, .01, iterative_target=.9)

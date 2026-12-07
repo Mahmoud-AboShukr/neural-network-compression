@@ -1,6 +1,5 @@
-"""Generate the self-contained teaching notebook from the shared, tested engine."""
+"""Generate the explanation/analysis notebook, importing the shared src modules."""
 import json
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -20,29 +19,27 @@ md(r"""
 
 **CIFAR-100 | ResNet-34 teacher | narrow ResNet-18 student | PyTorch**
 
-This notebook implements the required pruning, distillation, hybrid and benchmarking experiments
-from `compression_lab.pdf`. It includes the experiment code directly; the matching
-`compression_lab.py` also provides a command-line interface for long runs.
+This notebook explains the compression methods, imports the reusable implementation from `src/`,
+and inspects saved experiment results. Train individual tasks using the commands in `scripts/`.
+The legacy `compression_lab.py` entry point remains available for compatibility.
 
 **Scientific question:** which method preserves accuracy while actually reducing deployment cost?
 Zeros, physical tensor dimensions, file size and measured runtime are different quantities.
 
-The original PDF is the assignment specification. The explanations and implementation here are
-our solution. Training results are produced only by running experiments; no accuracy or speedup
-has been invented. The optional stage-output/dependency-graph and feature-distillation extensions
-are outside the core implementation.
+The original PDF is the experimental specification. Results are produced by actual experiment runs;
+no accuracy or speedup has been invented. Stage-output/dependency-graph and feature-distillation
+extensions are outside the current implementation.
 
 ## How to use this notebook
 
-1. Open it from the `TP` folder using its `.venv` Python kernel (see `README.md`).
-2. Run all cells initially with the switches below unchanged. This defines the implementation,
-   prints the environment and runs small numerical checks; it does **not** start the 34-run study.
-3. Use `SMOKE=True` and enable the desired run switches to exercise the workflow on synthetic data.
-4. For real results use `SMOKE=False`, enable phases in order, and keep the same output folder/config.
-5. Run repeated seeds, then benchmark in a **fresh kernel** with only benchmarking enabled.
-6. Freeze validation choices before enabling final test evaluation.
+1. Open this notebook from the repository root using the project virtual environment.
+2. Run all cells with the switches below unchanged to import the modules and perform numerical checks.
+3. Complete the task commands in `README.md` one at a time. Each task saves its own checkpoints.
+4. Inspect progress with `python scripts/status.py`. A missing prerequisite stops the requested task.
+5. Benchmark saved models from a fresh terminal process, then enable `RUN_ANALYSIS` here.
+6. Freeze validation choices and run final test evaluation through `scripts/evaluate_models.py`.
 
-The laptop detected during preparation has an RTX 3050 with 4 GB of GPU memory. Full training uses
+The laptop detected during preparation has an RTX 3050 Ti with 4 GB of GPU memory. Full training uses
 batch 64 instead of the suggested 128, with dense initial LR 0.05 (linear batch scaling). Report
 this deviation and its effect on BatchNorm. Recovery LR stays 0.01. No AMP or gradient accumulation
 is used in core experiments. A larger GPU may be needed for some measurements; OOM is recorded
@@ -53,27 +50,28 @@ from pathlib import Path
 import os
 
 ROOT = Path.cwd()
-assert (ROOT / 'compression_lab.pdf').exists(), 'Start Jupyter in the TP folder.'
+assert (ROOT / 'src').is_dir(), 'Start Jupyter in the project repository folder.'
 os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG', ':4096:8')
 
 SMOKE = False
-RUN_BASELINES = False
-RUN_PRUNING = False
-RUN_KD = False
-RUN_HYBRIDS = False
-RUN_REPEATS = False
-RUN_BENCHMARKS = False
 RUN_ANALYSIS = False
-FREEZE_SELECTION = False
-RUN_FINAL_TEST = False
 
 print('Project folder:', ROOT)
 print('Mode:', 'synthetic smoke checks' if SMOKE else 'full CIFAR-100 experiments')
 """)
 
-source = (ROOT / "compression_lab.py").read_text(encoding="utf-8")
-parts = re.split(r"^# %% (.+)\n", source, flags=re.MULTILINE)
-sections = {parts[i]: parts[i+1].strip() for i in range(1, len(parts), 2)}
+sections = {
+    "Imports and reproducibility": "import copy\nimport gc\nimport json\nimport math\nimport numpy as np\nimport torch\nfrom torch import nn\nfrom torch.nn import functional as F\nfrom src.config import Config\nfrom src.utils import seed_all, environment",
+    "CIFAR-100: fixed stratified split and training-only normalization": "from src.data import Data",
+    "CIFAR ResNets: explicit BasicBlocks and residual projection shortcuts": "from src.models import BasicBlock, CIFARResNet\nfrom src.checkpoints import load_model, export_copy",
+    "Unstructured pruning: exact cumulative budgets and immutable masks": "from src.pruning import prune_to, mask_snapshot, check_masks, layer_sparsity",
+    "Structured pruning: physical surgery and equivalence to activation masking": "from src.pruning import prune_channels",
+    "Knowledge distillation and evaluation": "from src.distillation import kd_loss\nfrom src.training import evaluate",
+    "Training: epoch-level resume, best validation checkpoints, and fixed masks": "from src.training import fit, lr_for_epoch, optimizer_parameters",
+    "Experiment registry: the 34-run initial matrix and dependency management": "from src.experiments import experiment_specs, task_status, chosen_kd",
+    "Controlled FP32 benchmarking: dense MACs, serialization, latency and memory": "from src.benchmarking import count_macs",
+    "Selection freeze, final test evaluation, uncertainty and Pareto analysis": "from src.analysis import analyze, probability_examples\nfrom src.selection import pareto_mask",
+}
 
 
 def section(title):
@@ -283,7 +281,7 @@ print('Numerical checks passed. No dataset training results have been generated 
 md("""
 ## 9. Execute dense baselines
 
-Enable `RUN_BASELINES` above and rerun from the start. The first run downloads CIFAR-100.
+Run the following tasks separately in a terminal. Data preparation downloads CIFAR-100.
 Both models must learn substantially above 1% chance accuracy. Inspect curves, data and architecture
 if they do not. Verify the teacher is actually better on validation; do not assume it.
 
@@ -291,23 +289,24 @@ Interrupted runs resume from `last.pt`; completed runs are reused. The teacher r
 uses the dense teacher checkpoint and an additional 40 CE epochs.
 """)
 code("""
-if RUN_BASELINES:
-    run_group('baselines', cfg)
-else:
-    print('Baseline training is disabled. Set RUN_BASELINES=True when ready.')
+print('Task 1: python scripts/prepare_data.py')
+print('Task 2: python scripts/train_baselines.py --model teacher')
+print('Task 3: python scripts/train_baselines.py --model student')
+print('Control: python scripts/train_baselines.py --model teacher-control')
+display(pd.DataFrame(task_status(cfg)))
 """)
 md("""
 ## 10. Execute pruning experiments
 
-This launches five one-shot, three iterative and three structured configurations. Each target
+Run one target at a time; the complete grid has five one-shot, three iterative and three structured configurations. Each target
 starts from the same selected teacher checkpoint. `immediate.json` records pre-recovery accuracy;
 `history.json` records recovery. Per-layer sparsity and shapes are retained for analysis.
 """)
 code("""
-if RUN_PRUNING:
-    run_group('pruning', cfg)
-else:
-    print('Pruning experiments are disabled.')
+print('One target: python scripts/run_pruning.py --method oneshot --amount 70')
+print('Iterative:  python scripts/run_pruning.py --method iterative --amount 90')
+print('Structured: python scripts/run_pruning.py --method structured --amount 50')
+print('Repeat explicitly for other targets. The teacher checkpoint must already exist.')
 """)
 md("""
 ## 11. Execute KD sweep and freeze its hyperparameters
@@ -318,11 +317,8 @@ in hybrid experiments and repeated seeds. Each seed has its own trained teacher;
 all KD comparisons reuse exactly the same teacher checkpoint.
 """)
 code("""
-if RUN_KD:
-    run_group('kd', cfg)
-    display(select_kd(cfg))
-else:
-    print('KD sweep is disabled.')
+print('One KD run: python scripts/run_distillation.py --temperature 4 --alpha 0.5')
+print('After all 12 settings: python scripts/run_distillation.py --select')
 """)
 md("""
 ## 12. Hybrid experiments and controls
@@ -339,10 +335,9 @@ pruned student with its own extra-training control: raw differences between prun
 students can retain the original accuracy gap and do not alone prove greater pruning tolerance.
 """)
 code("""
-if RUN_HYBRIDS:
-    run_group('hybrids', cfg)
-else:
-    print('Hybrid experiments are disabled.')
+print('python scripts/run_hybrids.py --id hybrid_unstructured')
+print('python scripts/run_hybrids.py --id hybrid_structured')
+print('python scripts/run_hybrids.py --help  # list all eight task ids')
 """)
 md("""
 ## 13. Repeat selected configurations across three seeds
@@ -356,16 +351,15 @@ calculate within-seed accuracy differences before taking their mean and SD. Thre
 limited uncertainty information; individual test images are not independent training runs.
 """)
 code("""
-if RUN_REPEATS:
-    repeat_selected(cfg)
-else:
-    print('Selected-seed repeats are disabled.')
+print('Inspect the plan: python scripts/repeat_selected.py --seed 22 --list')
+print('Run one seed: python scripts/repeat_selected.py --seed 22')
+print('Or run individual task scripts with --seed 22, then repeat for --seed 33.')
 """)
 md(r"""
 ## 14. Benchmark exported models under one controlled protocol
 
-Restart the kernel, leave training switches off, and set `RUN_BENCHMARKS=True`. Do not run
-other GPU workloads. Benchmark model-only execution with synthetic GPU-resident inputs,
+Use the evaluation script from a fresh terminal process. Do not run other GPU workloads.
+Benchmark model-only execution with synthetic GPU-resident inputs,
 `eval()`, no gradients, FP32 and eager execution. Exclude loading and host-to-device transfers.
 
 At batch sizes **1 and 128**, warm up 50 iterations, measure 200 timings, and repeat three times.
@@ -388,10 +382,8 @@ CPU timing is supported but must be labeled as CPU; it is not evidence of GPU sp
 """)
 section("Controlled FP32 benchmarking: dense MACs, serialization, latency and memory")
 code("""
-if RUN_BENCHMARKS:
-    benchmark_all(cfg)
-else:
-    print('Benchmarking is disabled. Use a fresh kernel for controlled measurements.')
+print('One model: python scripts/evaluate_models.py benchmark --id teacher')
+print('All completed models: python scripts/evaluate_models.py benchmark --all')
 """)
 md(r"""
 ## 15. Selection, test isolation and analysis functions
@@ -424,16 +416,10 @@ else:
     print('Analysis is disabled until runs are available.')
 """)
 code("""
-if FREEZE_SELECTION:
-    display(freeze_selection(cfg))
-else:
-    print('Selection is not frozen by this execution.')
-
-if RUN_FINAL_TEST:
-    display(pd.DataFrame(final_test(cfg)))
-    display(analyze(cfg))
-else:
-    print('Test set has not been evaluated by this execution.')
+print('Freeze choices: python scripts/evaluate_models.py freeze')
+print('Final test: python scripts/evaluate_models.py test')
+print('Refresh analysis: python scripts/evaluate_models.py analyze')
+print('This notebook execution does not load or evaluate test data.')
 """)
 md(r"""
 ## 16. Scientific discussion: answer from your generated evidence

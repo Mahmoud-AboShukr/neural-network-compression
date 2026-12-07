@@ -5,3 +5,4 @@ data/
 runs/
 smoke_runs/
 tmp/
+.venv-compression/
