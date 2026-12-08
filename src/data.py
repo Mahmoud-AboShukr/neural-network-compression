@@ -5,7 +5,8 @@ import hashlib
 import numpy as np
 import torch
 from torch.utils.data import DataLoader, Subset, TensorDataset
-from torchvision import datasets, transforms
+from torchvision import transforms
+from .downloads import VerifiedCIFAR100
 from .utils import write_json
 
 
@@ -19,7 +20,7 @@ class Data:
             self.classes = [str(i) for i in range(100)]
             self.split_id = "SYNTHETIC-NOT-CIFAR100"
             return
-        raw = datasets.CIFAR100("data", train=True, download=download)
+        raw = VerifiedCIFAR100("data", train=True, download=download)
         self.classes = raw.classes
         labels = np.asarray(raw.targets)
         rng = np.random.default_rng(42)
@@ -44,8 +45,8 @@ class Data:
         self.normalize = transforms.Normalize(mean.tolist(), std.tolist())
         aug = transforms.Compose([transforms.RandomCrop(32, padding=4), transforms.RandomHorizontalFlip(), transforms.ToTensor(), self.normalize])
         clean = transforms.Compose([transforms.ToTensor(), self.normalize])
-        self.train = Subset(datasets.CIFAR100("data", train=True, transform=aug), self.train_idx.tolist())
-        self.val = Subset(datasets.CIFAR100("data", train=True, transform=clean), self.val_idx.tolist())
+        self.train = Subset(VerifiedCIFAR100("data", train=True, transform=aug), self.train_idx.tolist())
+        self.val = Subset(VerifiedCIFAR100("data", train=True, transform=clean), self.val_idx.tolist())
         cfg.root.mkdir(parents=True, exist_ok=True)
         np.savez(cfg.root / "split-seed42.npz", train=self.train_idx, val=self.val_idx)
         write_json(cfg.root / "normalization.json", dict(mean=mean.tolist(), std=std.tolist(), split_id=self.split_id))
@@ -59,6 +60,6 @@ class Data:
         # Called ONLY by final_test after an immutable selection file exists.
         if self.cfg.mode == "smoke":
             raise RuntimeError("Synthetic runs cannot perform final test evaluation")
-        ds = datasets.CIFAR100("data", train=False, download=True,
+        ds = VerifiedCIFAR100("data", train=False, download=True,
                               transform=transforms.Compose([transforms.ToTensor(), self.normalize]))
         return DataLoader(ds, batch_size=self.cfg.batch_size, shuffle=False, num_workers=0)

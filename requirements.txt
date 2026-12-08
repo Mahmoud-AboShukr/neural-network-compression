@@ -6,3 +6,4 @@ jupyterlab==4.3.4
 nbformat==5.10.4
 nbclient==0.10.2
 ipykernel==6.29.5
+certifi==2026.11.20

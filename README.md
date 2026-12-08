@@ -64,7 +64,7 @@ The implementation is organized as:
 
 ```text
 src/
-  config.py, utils.py, data.py
+  config.py, utils.py, data.py, downloads.py
   models.py, checkpoints.py, training.py
   pruning.py, distillation.py, experiments.py
   benchmarking.py, results.py, selection.py, analysis.py, cli.py
@@ -100,6 +100,8 @@ The pinned GPU environment uses PyTorch 2.5.1, torchvision 0.20.1, and CUDA 12.1
 ```
 
 Direct dependencies are pinned in `requirements.txt`. The environment command records the resolved packages in `runs/environment-lock.txt`, alongside hardware and software identifiers.
+
+CIFAR-100 downloads use the `certifi` CA bundle for their HTTPS connection, avoiding an expired-chain error that can occur with Python's default Windows certificate store. Certificate and hostname verification remain enabled. Bounded byte-range requests support resuming interrupted transfers. The full archive is checked against torchvision's expected checksum before extraction, and valid local files are reused.
 
 ## Open the notebook
 
