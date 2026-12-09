@@ -246,6 +246,8 @@ python scripts/evaluate_models.py analyze
 
 Benchmarking uses exported models, device-resident synthetic inputs, disabled gradients, FP32, and eager execution. Batch sizes 1 and 128 are measured separately, excluding data loading and host-to-device transfer. Timing uses 50 warm-up iterations, 200 measurements, and three repeated timing runs.
 
+`benchmark --all` launches each unmeasured model in a fresh process so CUDA workspaces from earlier models cannot affect the next model's memory baseline. Existing benchmark files are reused; rerunning the command continues missing measurements without retraining.
+
 The analysis records total and nonzero parameters, dense convolution/linear MACs, serialized FP32 bytes, median and run-level p95 latency, throughput, and baseline/peak allocated memory. Training time and peak training memory are separate. Pruned zeros remain dense unless a separate sparse representation is introduced.
 
 Deployment choices use seed-11 validation results:

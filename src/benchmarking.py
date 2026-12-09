@@ -4,8 +4,12 @@ from __future__ import annotations
 import gc
 import json
 import math
+import os
+import subprocess
+import sys
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
+from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
@@ -128,6 +132,49 @@ def benchmark(run_id, cfg):
 
 
 def benchmark_all(cfg):
+    """Use a fresh CUDA process per model, reusing already saved measurements.
+
+    CUDA library workspaces may remain allocated after a model is moved to CPU.
+    Process isolation avoids treating those allocations as a second resident model
+    and gives every model the same clean memory baseline.
+    """
+    project = Path(__file__).resolve().parents[1]
     for path in sorted(cfg.root.glob("seed*/*/done.json")):
+        if (path.parent / "benchmark.json").exists():
+            continue
         seed = int(path.parent.parent.name.removeprefix("seed"))
-        benchmark(path.parent.name, replace(cfg, seed=seed))
+        local = replace(cfg, seed=seed)
+        print(f"Benchmarking {path.parent.name}, seed {seed}, in a fresh process...", flush=True)
+        command = [sys.executable, "-m", "src.benchmarking", "--id", path.parent.name,
+                   "--config-json", json.dumps(asdict(local))]
+        env = os.environ.copy()
+        env.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+        try:
+            subprocess.run(command, cwd=project, env=env, check=True)
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError(f"Benchmark failed for {path.parent.name}, seed {seed}. "
+                               "Training checkpoints are preserved. Rerun benchmark --all to continue.") from error
+    collect_results(cfg)
+
+
+def _worker_main():
+    import argparse
+    from .config import Config
+    from .utils import seed_all
+
+    parser = argparse.ArgumentParser(description="Isolated model benchmark worker")
+    parser.add_argument("--id", required=True)
+    parser.add_argument("--config-json", required=True)
+    args = parser.parse_args()
+    torch.set_num_threads(min(4, os.cpu_count() or 1))
+    cfg = Config(**json.loads(args.config_json))
+    seed_all(cfg.seed)
+    try:
+        benchmark(args.id, cfg)
+    except (RuntimeError, ValueError, FileNotFoundError) as error:
+        parser.exit(2, f"Benchmark stopped: {error}\n")
+    print(f"Saved {seed_dir(cfg, args.id) / 'benchmark.json'}", flush=True)
+
+
+if __name__ == "__main__":
+    _worker_main()
